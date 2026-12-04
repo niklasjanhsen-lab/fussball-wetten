@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fußball-Wett-Tipps · Quotenvergleich</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --text:#1b1f24; --muted:#5d6670; --line:#e2e5e9; --accent:#0b6e4f; --accent-soft:#e3f2ec; --warn:#8a5a00; --warn-soft:#fff4dc; --neg:#a33; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#111418; --card:#1a1e24; --text:#e8eaed; --muted:#9aa3ad; --line:#2b313a; --accent:#4cc38a; --accent-soft:#163327; --warn:#f0b54a; --warn-soft:#3a2d12; --neg:#f07a7a; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  header { padding:20px 24px 8px; max-width:1200px; margin:auto; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0; }
+  main { max-width:1200px; margin:auto; padding:8px 24px 48px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; margin:14px 0; }
+  .controls { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; align-items:end; }
+  label { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; }
+  input[type=number] { width:100%; padding:7px 8px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--text); font:inherit; }
+  button { padding:8px 14px; border-radius:6px; border:1px solid var(--accent); background:var(--accent); color:#fff; font:inherit; font-weight:600; cursor:pointer; }
+  button.ghost { background:transparent; color:var(--accent); }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .chip { font-size:13px; border:1px solid var(--line); border-radius:999px; padding:3px 10px; cursor:pointer; user-select:none; background:var(--bg); }
+  .chip.on { background:var(--accent-soft); border-color:var(--accent); color:var(--accent); font-weight:600; }
+  .tabs { display:flex; gap:4px; border-bottom:1px solid var(--line); margin-top:18px; }
+  .tab { padding:8px 14px; cursor:pointer; border-bottom:2px solid transparent; color:var(--muted); font-weight:600; }
+  .tab.on { color:var(--text); border-color:var(--accent); }
+  .stats { display:flex; flex-wrap:wrap; gap:24px; }
+  .stat b { display:block; font-size:22px; }
+  .stat span { color:var(--muted); font-size:12px; }
+  .bet { border-left:4px solid var(--accent); }
+  .sure { border-left:4px solid var(--warn); }
+  .action { font-size:16px; margin:6px 0; }
+  .action strong { color:var(--accent); }
+  .meta { color:var(--muted); font-size:13px; }
+  .pill { display:inline-block; font-size:12px; padding:1px 8px; border-radius:999px; background:var(--accent-soft); color:var(--accent); font-weight:600; }
+  .pill.warn { background:var(--warn-soft); color:var(--warn); }
+  table { width:100%; border-collapse:collapse; font-size:13px; margin-top:8px; }
+  th, td { text-align:left; padding:5px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .pos { color:var(--accent); font-weight:600; } .neg { color:var(--neg); }
+  details summary { cursor:pointer; font-weight:600; }
+  .note { background:var(--warn-soft); color:var(--text); border-color:transparent; font-size:13px; }
+  .empty { color:var(--muted); padding:20px 0; }
+  .err { color:var(--neg); font-size:13px; }
+  .small { font-size:12px; color:var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>⚽ Fußball-Wett-Tipps</h1>
+  <p class="sub">Quotenvergleich über viele Buchmacher · Value-Bets und Surebets mit konkretem Einsatz und Anbieter</p>
+</header>
+<main>
+  <div class="card">
+    <div class="controls">
+      <div><label for="budget">Wett-Budget (€)</label><input id="budget" type="number" value="100" min="1" step="10"></div>
+      <div><label for="minv">Mindest-Vorteil (Value) %</label><input id="minv" type="number" value="2" min="0" step="0.5"></div>
+      <div><label for="kelly">Kelly-Anteil</label><input id="kelly" type="number" value="0.25" min="0.05" max="1" step="0.05"></div>
+      <div><label for="maxa">Max. Einsatz pro Wette (% Budget)</label><input id="maxa" type="number" value="5" min="0.5" max="100" step="0.5"></div>
+      <div style="display:flex;gap:8px"><button id="go">Analysieren</button><button id="neu" class="ghost" title="Quoten neu laden (verbraucht API-Kontingent)">Neu laden</button></div>
+    </div>
+    <div style="margin-top:14px"><label>Ligen</label><div class="chips" id="ligen"></div></div>
+    <div style="margin-top:14px"><label>Meine Buchmacher-Konten (leer = alle berücksichtigen)</label><div class="chips" id="anbieter"><span class="small">erscheinen nach der ersten Analyse</span></div></div>
+  </div>
+
+  <div class="card" id="status"><span class="small">Lade…</span></div>
+
+  <div class="tabs">
+    <div class="tab on" data-t="value">Value-Bets</div>
+    <div class="tab" data-t="sure">Surebets</div>
+    <div class="tab" data-t="spiele">Alle Spiele</div>
+    <div class="tab" data-t="info">So funktioniert's</div>
+  </div>
+  <div id="out"></div>
+
+  <div class="card note">
+    <b>Wichtig:</b> Kein Tipp garantiert Gewinn. Value-Bets sind nur auf lange Sicht im Schnitt profitabel, einzelne Wetten gehen oft verloren.
+    Quoten ändern sich ständig, also vor dem Platzieren beim Anbieter prüfen. Buchmacher begrenzen erfolgreiche Konten oft.
+    Spiele nur bei in Deutschland lizenzierten Anbietern (Whitelist der GGL), ab 18 Jahren und nur mit Geld, dessen Verlust du verkraftest.
+    Hilfe bei Glücksspielproblemen: <b>BZgA 0800 1 37 27 00</b> (kostenlos) · check-dein-spiel.de
+  </div>
+</main>
+<script src="analyse.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const eur = x => x.toLocaleString('de-DE', {style:'currency', currency:'EUR'});
+const pct = (x, d=1) => (x*100).toLocaleString('de-DE', {maximumFractionDigits:d, minimumFractionDigits:d}) + ' %';
+const zeit = iso => new Date(iso).toLocaleString('de-DE', {weekday:'short', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'});
+let ligenAktiv = new Set(JSON.parse(localStorage.getItem('ligen') || 'null') || []);
+let anbieterAktiv = new Set(JSON.parse(localStorage.getItem('anbieter') || '[]'));
+let tab = 'value', daten = null, paket = null, modus = 'server';
+
+// Modus "server": app.py läuft (lokal oder im Codespace) und lädt live.
+// Modus "statisch": GitHub Pages; eine GitHub Action legt quoten.json ab.
+async function init() {
+  let ligen = {}, standard = [];
+  try {
+    if (location.hostname.endsWith('github.io') || location.protocol === 'file:') throw 0;
+    const r = await fetch('api/ligen');
+    if (!r.ok) throw 0;
+    const j = await r.json(); ligen = j.ligen; standard = j.standard;
+  } catch {
+    modus = 'statisch';
+    if (!await holeStatisch()) return;
+    ligen = paket.ligen; standard = Object.keys(ligen);
+  }
+  ligenAktiv = new Set([...ligenAktiv].filter(k => k in ligen));
+  if (!ligenAktiv.size) ligenAktiv = new Set(standard);
+  $('#ligen').innerHTML = Object.entries(ligen).map(([k,v]) => `<span class="chip ${ligenAktiv.has(k)?'on':''}" data-k="${k}">${esc(v)}</span>`).join('');
+  $('#ligen').onclick = e => { const k = e.target.dataset.k; if (!k) return; ligenAktiv.has(k) ? ligenAktiv.delete(k) : ligenAktiv.add(k); e.target.classList.toggle('on'); localStorage.setItem('ligen', JSON.stringify([...ligenAktiv])); if (modus === 'statisch') rechne(); };
+  $('#anbieter').onclick = e => { const k = e.target.dataset.k; if (k === undefined) return; anbieterAktiv.has(k) ? anbieterAktiv.delete(k) : anbieterAktiv.add(k); e.target.classList.toggle('on'); localStorage.setItem('anbieter', JSON.stringify([...anbieterAktiv])); rechne(); };
+  document.querySelectorAll('.tab').forEach(t => t.onclick = () => { document.querySelectorAll('.tab').forEach(x => x.classList.remove('on')); t.classList.add('on'); tab = t.dataset.t; render(); });
+  document.querySelectorAll('.controls input').forEach(i => i.oninput = () => rechne());
+  $('#go').onclick = () => modus === 'server' ? lade() : rechne();
+  $('#neu').onclick = () => lade(true);
+  if (modus === 'statisch') { $('#go').textContent = 'Neu berechnen'; $('#neu').title = 'Neueste gespeicherte Quoten laden'; rechne(); }
+  else lade();
+}
+
+async function holeStatisch() {
+  try {
+    const r = await fetch('quoten.json', {cache: 'no-store'});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    paket = await r.json(); return true;
+  } catch (e) {
+    $('#status').innerHTML = `<span class="err">Keine Quoten gefunden (quoten.json: ${esc(e.message || e)}). Läuft die GitHub Action?</span>`;
+    return false;
+  }
+}
+
+async function lade(neu=false) {
+  $('#status').innerHTML = '<span class="small">Lade Quoten…</span>';
+  if (modus === 'statisch') { if (await holeStatisch()) rechne(); return; }
+  const p = new URLSearchParams({ ligen:[...ligenAktiv].join(','), neu:neu?1:0 });
+  try { paket = await (await fetch('api/quoten?' + p)).json(); }
+  catch (e) { $('#status').innerHTML = `<span class="err">Fehler: ${esc(e)}</span>`; return; }
+  rechne();
+}
+
+function rechne() {
+  if (!paket) return;
+  const events = modus === 'statisch' ? paket.events.filter(e => ligenAktiv.has(e.sport_key)) : paket.events;
+  daten = Analyse.analysiere(events, {
+    einsatz_budget: +$('#budget').value || 0, min_value: ($('#minv').value || 0) / 100,
+    kelly_anteil: +$('#kelly').value || 0.25, max_anteil: ($('#maxa').value || 5) / 100,
+    erlaubte_anbieter: anbieterAktiv.size ? anbieterAktiv : null,
+    abrufzeit: paket.abrufzeit, auch_laufende: !!paket.demo });
+  const alleAnbieter = [...new Set(paket.events.flatMap(e => e.bookmakers.map(b => b.title)))].sort();
+  $('#anbieter').innerHTML = alleAnbieter.map(a => `<span class="chip ${anbieterAktiv.has(a)?'on':''}" data-k="${esc(a)}">${esc(a)}</span>`).join('') || '<span class="small">keine</span>';
+  const k = paket.kontingent || {};
+  const alterMin = (Date.now() - Date.parse(paket.abrufzeit)) / 60000;
+  const alt = alterMin > 120 ? `<div class="err" style="margin-top:6px">Die Quoten sind ${alterMin > 2880 ? Math.round(alterMin/1440) + ' Tage' : Math.round(alterMin/60) + ' Stunden'} alt. Quoten vor dem Wetten unbedingt beim Anbieter prüfen, Surebets sind wahrscheinlich nicht mehr verfügbar.</div>` : '';
+  $('#status').innerHTML = `<div class="stats">
+    <div class="stat"><b>${daten.spiele.length}</b><span>Spiele</span></div>
+    <div class="stat"><b>${daten.anbieter.length}</b><span>Buchmacher mit Quoten</span></div>
+    <div class="stat"><b>${daten.value_bets.length}</b><span>Value-Bets</span></div>
+    <div class="stat"><b>${daten.surebets.length}</b><span>Surebets</span></div>
+    <div class="stat"><b>${k.verbleibend ?? '–'}</b><span>API-Anfragen übrig</span></div></div>
+    <div class="small" style="margin-top:8px">${paket.demo ? 'DEMO-Modus mit gespeicherten Beispielquoten · ' : ''}${modus === 'statisch' ? 'Automatisch aktualisiert · ' : 'Live · '}Quoten von ${zeit(paket.abrufzeit)}${anbieterAktiv.size ? ' · Empfehlungen nur für ' + anbieterAktiv.size + ' gewählte Anbieter' : ''}</div>
+    ${alt}${(paket.fehler || []).map(f => `<div class="err">${esc(f)}</div>`).join('')}`;
+  render();
+}
+
+function render() {
+  if (!daten) return;
+  const o = $('#out');
+  if (tab === 'value') {
+    o.innerHTML = daten.value_bets.length ? daten.value_bets.map(v => `
+      <div class="card bet">
+        <div class="meta">${esc(v.liga)} · ${zeit(v.anstoss)} · ${esc(v.markt)}</div>
+        <div style="font-weight:600;font-size:17px">${esc(v.spiel)}</div>
+        <div class="action">Setze <strong>${eur(v.einsatz)}</strong> auf <strong>${esc(v.label)}</strong> bei <strong>${esc(v.anbieter)}</strong> zur Quote <strong>${v.quote.toFixed(2)}</strong></div>
+        <div class="meta"><span class="pill">Vorteil ${pct(v.ev)}</span> &nbsp;faire Quote ${v.faire_quote.toFixed(2)} (Wahrscheinlichkeit ${pct(v.fair_prob)}) · Gewinn bei Treffer ${eur(v.moeglicher_gewinn)} · Erwartungswert ${eur(v.erwarteter_gewinn)} · Basis: ${esc(v.quelle)}, ${v.anzahl_quoten} Quoten verglichen</div>
+      </div>`).join('') : '<div class="empty">Aktuell keine Value-Bets über deinem Mindest-Vorteil. Senke den Mindest-Vorteil oder wähle mehr Ligen bzw. Anbieter. Wetten mit weniger als 1 € Einsatz werden ausgeblendet, bei kleinem Budget fallen daher viele weg.</div>';
+  } else if (tab === 'sure') {
+    o.innerHTML = daten.surebets.length ? daten.surebets.map(s => `
+      <div class="card sure">
+        <div class="meta">${esc(s.liga)} · ${zeit(s.anstoss)} · ${esc(s.markt)}</div>
+        <div style="font-weight:600;font-size:17px">${esc(s.spiel)} <span class="pill warn">sicherer Gewinn ${pct(s.rendite, 2)}</span></div>
+        <table><tr><th>Wette</th><th>Anbieter</th><th class="num">Quote</th><th class="num">Einsatz</th><th class="num">Auszahlung</th></tr>
+        ${s.verteilung.map(v => `<tr><td>${esc(v.label)}</td><td><b>${esc(v.anbieter)}</b></td><td class="num">${v.quote.toFixed(2)}</td><td class="num"><b>${eur(v.einsatz)}</b></td><td class="num">${eur(v.auszahlung)}</td></tr>`).join('')}
+        </table>
+        <div class="meta" style="margin-top:6px">Gesamteinsatz ${eur(s.gesamteinsatz)} → mindestens <b class="pos">${eur(s.garantierter_gewinn)}</b> Gewinn, egal wie das Spiel ausgeht (vor Wettsteuer; alle Wetten gleichzeitig platzieren).</div>
+      </div>`).join('') : '<div class="empty">Aktuell keine Surebets. Die sind selten und meist nach wenigen Minuten weg. Wähle mehr Ligen oder lade später neu.</div>';
+  } else if (tab === 'spiele') {
+    o.innerHTML = daten.spiele.map(s => `
+      <div class="card">
+        <div class="meta">${esc(s.liga)} · ${zeit(s.anstoss)} · ${s.anbieter_anzahl} Buchmacher</div>
+        <div style="font-weight:600;font-size:17px">${esc(s.heim)} – ${esc(s.gast)}</div>
+        ${s.tipp ? `<div class="action">Tipp (wahrscheinlichster Ausgang): <strong>${esc(s.tipp.label)}</strong> · ${pct(s.tipp.wahrscheinlichkeit)} · beste Quote <strong>${s.tipp.quote.toFixed(2)}</strong> bei <strong>${esc(s.tipp.anbieter)}</strong> <span class="${s.tipp.ev>=0?'pos':'neg'}">(EV ${pct(s.tipp.ev)})</span></div>` : ''}
+        ${s.value_bets.length ? `<div class="meta">${s.value_bets.length} Value-Bet(s) für dieses Spiel → Tab „Value-Bets“</div>` : ''}
+        ${s.maerkte.map(m => `<details ${m.markt_key==='h2h'?'open':''}><summary>${esc(m.markt)}${m.linie!=null?' '+m.linie:''} <span class="small">(${m.anbieter_anzahl} Anbieter, ${esc(m.quelle)})</span></summary>
+          <table><tr><th>Ausgang</th><th class="num">faire Quote</th><th class="num">beste Quote</th><th>bei</th><th class="num">Vorteil</th><th>Alle Quoten</th></tr>
+          ${m.zeilen.map(z => `<tr><td>${esc(z.label)}</td><td class="num">${z.faire_quote.toFixed(2)}</td><td class="num"><b>${z.beste?z.beste.quote.toFixed(2):'–'}</b></td><td>${z.beste?esc(z.beste.anbieter):'–'}</td><td class="num ${z.ev>=0?'pos':'neg'}">${z.ev!=null?pct(z.ev):'–'}</td><td class="small">${z.alle_quoten.map(([a,q]) => esc(a)+' '+q.toFixed(2)).join(' · ')}</td></tr>`).join('')}
+          </table></details>`).join('')}
+      </div>`).join('') || '<div class="empty">Keine Spiele mit Quoten in den gewählten Ligen.</div>';
+  } else {
+    o.innerHTML = `<div class="card">
+      <p><b>1. Quoten sammeln.</b> Die App lädt über The Odds API die Quoten von über 20 Buchmachern (z. B. Tipico, Winamax, Betfair, Unibet, Betsson, 888sport, LeoVegas, 1xBet, Pinnacle) für Spielausgang (1X2) und Über/Unter-Tore.</p>
+      <p><b>2. Faire Wahrscheinlichkeit.</b> Die Quoten von Pinnacle gelten als die genauesten im Markt. Ohne ihre Marge ergeben sie die faire Wahrscheinlichkeit jedes Ausgangs. Fehlt Pinnacle, wird der Median aller margenbereinigten Quoten verwendet.</p>
+      <p><b>3. Value-Bets.</b> Bietet ein Buchmacher eine höhere Quote als die faire Quote, hat die Wette einen positiven Erwartungswert. Der Einsatz folgt dem Kelly-Kriterium (Standard: ¼-Kelly, höchstens 5 % des Budgets pro Wette).</p>
+      <p><b>4. Surebets.</b> Liegt die Summe der Kehrwerte der besten Quoten unter 1, verteilt die App das Budget so auf alle Ausgänge, dass bei jedem Ergebnis Gewinn entsteht.</p>
+      <p><b>5. Deine Konten.</b> Unter „Meine Buchmacher-Konten“ wählst du die Anbieter, bei denen du wetten kannst. Die Empfehlungen nutzen dann nur deren Quoten.</p>
+      <p class="small">Bei Börsen (Betfair, Matchbook) ist die Provision bereits eingerechnet. In Deutschland fallen 5,3 % Wettsteuer an, die viele Anbieter auf den Einsatz oder Gewinn umlegen. Sie ist nicht eingerechnet und kann kleine Vorteile aufzehren.</p></div>`;
+  }
+}
+init();
+</script>
+</body>
+</html>

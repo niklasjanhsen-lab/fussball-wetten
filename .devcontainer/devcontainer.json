@@ -1,0 +1,12 @@
+{
+  "name": "Fußball-Wett-Tipps",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "features": { "ghcr.io/devcontainers/features/node:1": { "version": "22" } },
+  "secrets": {
+    "ODDS_API_KEY": { "description": "API-Schlüssel von https://the-odds-api.com (für Live-Quoten)" }
+  },
+  "containerEnv": { "HOST": "0.0.0.0" },
+  "forwardPorts": [8000],
+  "portsAttributes": { "8000": { "label": "Wett-Tipps", "onAutoForward": "openBrowser" } },
+  "postAttachCommand": "if [ -n \"$ODDS_API_KEY\" ]; then python3 app.py; else echo 'Kein ODDS_API_KEY gesetzt – starte Demo. Secret unter github.com/settings/codespaces anlegen.'; python3 app.py --demo; fi"
+}

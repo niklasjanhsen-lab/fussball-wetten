@@ -1,0 +1,60 @@
+# Lädt täglich die Quoten und veröffentlicht die Tipp-Seite auf GitHub Pages.
+# Einmalig einrichten:
+#   1. Settings → Secrets and variables → Actions → New repository secret: ODDS_API_KEY
+#   2. Settings → Pages → Source: "GitHub Actions"
+# Optional: Repository-Variable LIGEN (kommagetrennt, z. B. soccer_germany_bundesliga,soccer_epl).
+# Jede Liga kostet 2 von 500 Gratis-Anfragen im Monat. 7 Ligen täglich ≈ 430 Anfragen.
+name: Quoten laden & Seite veröffentlichen
+
+on:
+  schedule:
+    - cron: "17 10 * * *"   # täglich 10:17 UTC (11:17 MEZ)
+  workflow_dispatch:         # manuell über "Run workflow"
+  push:
+    branches: [main]
+    paths: ["static/**", "app.py", "analyse.py", ".github/workflows/pages.yml"]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Tests
+        run: python -m unittest -v
+      - name: Quoten laden
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+          LIGEN: ${{ vars.LIGEN }}
+        run: |
+          if [ -z "$ODDS_API_KEY" ]; then echo "::error::Secret ODDS_API_KEY fehlt (Settings → Secrets and variables → Actions)"; exit 1; fi
+          mkdir -p _site
+          cp static/* _site/
+          python app.py --export _site/quoten.json
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
